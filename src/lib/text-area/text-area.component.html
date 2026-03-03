@@ -1,0 +1,186 @@
+<div class="text-editor" [class.shortcode-only]="mode !== 'editor'" [class.input-mode]="mode === 'input'">
+    <!-- Shortcode button (always visible if enabled) -->
+    <div class="shortcode-button-wrapper" *ngIf="enableShortcodes">
+        <div class="btn-wrapper" ngbDropdown container="body" [placement]="mode === 'editor' ? 'top-end' : 'bottom-end'"
+            (openChange)="!$event && onShortcodeDropdownClose()">
+            <button type="button" class="btn-shortcode" ngbDropdownToggle title="Add Shortcode">
+                <span class="thumbnail">+</span>
+                <span>Add Shortcode</span>
+            </button>
+            <div ngbDropdownMenu class="shortcode-dropdown">
+                <div class="shortcode-search">
+                    <i class="fas fa-search search-icon"></i>
+                    <input type="text" class="search-input" placeholder="Search shortcodes..."
+                        [(ngModel)]="shortcodeSearchTerm" (click)="$event.stopPropagation()"
+                        (keydown)="onShortcodeSearchKeydown($event)">
+                    <button *ngIf="shortcodeSearchTerm" class="clear-btn"
+                        (click)="shortcodeSearchTerm = ''; $event.stopPropagation()">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+
+                <div class="shortcode-list">
+                    <ng-container *ngIf="(groupedFilteredShortcodes | keyvalue).length > 0; else noResults">
+                        <ng-container *ngFor="let group of (groupedFilteredShortcodes | keyvalue)">
+                            <div class="category-header">
+                                {{ group.key }}
+                                <span class="shortcode-badge">{{ group.value.length }}</span>
+                            </div>
+                            <ng-container *ngFor="let sc of group.value">
+                                <button class="ps-2 shortcode-item" (click)="insertShortcode(sc.value)">
+                                    <!-- ✅ Remove brackets from here -->
+                                    <span class="shortcode-text">{{ formatShortcodeName(sc.value) }}</span>
+                                </button>
+                            </ng-container>
+                        </ng-container>
+                    </ng-container>
+
+                    <ng-template #noResults>
+                        <div class="no-results">
+                            <i class="fas fa-search"></i>
+                            <p>No shortcodes found</p>
+                        </div>
+                    </ng-template>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Formatting toolbar (only visible when mode='editor') -->
+    <div class="editor-toolbar" *ngIf="mode === 'editor'">
+        <!-- Font Size Dropdown -->
+        <div class="btn-wrapper" ngbDropdown placement="bottom-start">
+            <button type="button" class="btn" [class.active]="!!activeFormats.fontSize" ngbDropdownToggle
+                title="Font Size">
+                <i class="fas fa-text-height"></i>
+            </button>
+            <div ngbDropdownMenu class="custom-dropdown">
+                <div class="dropdown-content">
+                    <ng-container *ngFor="let size of fontSizes">
+                        <button class="dropdown-item" (click)="applyStyle('fontSize', size.value)"
+                            [innerText]="size.name"></button>
+                    </ng-container>
+                </div>
+            </div>
+        </div>
+
+        <!-- Text Color Dropdown -->
+        <div class="btn-wrapper" ngbDropdown placement="bottom-start">
+            <button type="button" class="btn" [class.active]="!!activeFormats.foreColor" ngbDropdownToggle
+                title="Text Color">
+                <i class="fas fa-font"></i>
+            </button>
+            <div ngbDropdownMenu class="custom-dropdown">
+                <div class="dropdown-content color-grid">
+                    <ng-container *ngFor="let color of colors">
+                        <div class="color-box" (click)="applyStyle('foreColor', color)" [style.background-color]="color"
+                            [class.selected]="normalizeColor(activeFormats.foreColor) === normalizeColor(color)"></div>
+                    </ng-container>
+                </div>
+            </div>
+        </div>
+
+        <!-- Background Color Dropdown -->
+        <div class="btn-wrapper" ngbDropdown placement="bottom-start">
+            <button type="button" class="btn" [class.active]="!!activeFormats.backColor" ngbDropdownToggle
+                title="Background Color">
+                <i class="fas fa-palette"></i>
+            </button>
+            <div ngbDropdownMenu class="custom-dropdown">
+                <div class="dropdown-content color-grid">
+                    <ng-container *ngFor="let color of colors">
+                        <div class="color-box" (click)="applyStyle('backColor', color)" [style.background-color]="color"
+                            [class.selected]="normalizeColor(activeFormats.backColor) === normalizeColor(color)"></div>
+                    </ng-container>
+                </div>
+            </div>
+        </div>
+
+        <!-- Emoji Dropdown -->
+        <div class="btn-wrapper" ngbDropdown placement="bottom-start">
+            <button type="button" class="btn" ngbDropdownToggle title="Insert Emoji">
+                <i class="fas fa-smile"></i>
+            </button>
+            <div ngbDropdownMenu class="custom-dropdown">
+                <div class="dropdown-content emoji-grid">
+                    <ng-container *ngFor="let emoji of emojis">
+                        <button class="emoji-item" (click)="applyStyle('insertHTML', emoji)"
+                            [innerText]="emoji"></button>
+                    </ng-container>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bold -->
+        <button type="button" class="btn" [class.active]="activeFormats.bold" (click)="applyStyle('bold')" title="Bold">
+            <i class="fas fa-bold"></i>
+        </button>
+
+        <!-- Italic -->
+        <button type="button" class="btn" [class.active]="activeFormats.italic" (click)="applyStyle('italic')"
+            title="Italic">
+            <i class="fas fa-italic"></i>
+        </button>
+
+        <!-- Underline -->
+        <button type="button" class="btn" [class.active]="activeFormats.underline" (click)="applyStyle('underline')"
+            title="Underline">
+            <i class="fas fa-underline"></i>
+        </button>
+
+        <!-- Align Left -->
+        <button type="button" class="btn" [class.active]="activeFormats.justifyLeft" (click)="applyStyle('justifyLeft')"
+            title="Align Left">
+            <i class="fas fa-align-left"></i>
+        </button>
+
+        <!-- Align Center -->
+        <button type="button" class="btn" [class.active]="activeFormats.justifyCenter"
+            (click)="applyStyle('justifyCenter')" title="Align Center">
+            <i class="fas fa-align-center"></i>
+        </button>
+
+        <!-- Align Right -->
+        <button type="button" class="btn" [class.active]="activeFormats.justifyRight"
+            (click)="applyStyle('justifyRight')" title="Align Right">
+            <i class="fas fa-align-right"></i>
+        </button>
+
+        <!-- Numbered List -->
+        <button type="button" class="btn" [class.active]="activeFormats.insertOrderedList"
+            (click)="applyStyle('insertOrderedList')" title="Numbered List">
+            <i class="fas fa-list-ol"></i>
+        </button>
+
+        <!-- Bullet List -->
+        <button type="button" class="btn" [class.active]="activeFormats.insertUnorderedList"
+            (click)="applyStyle('insertUnorderedList')" title="Bullet List">
+            <i class="fas fa-list-ul"></i>
+        </button>
+
+        <!-- Insert Image -->
+        <button type="button" class="btn" (click)="applyStyle('insertImage')" *ngIf="insert" title="Insert Image">
+            <i class="fas fa-image"></i>
+        </button>
+
+        <!-- Remove Formatting -->
+        <button type="button" class="btn btn-remove" (click)="applyStyle('removeFormat')" title="Remove Formatting">
+            <i class="fas fa-eraser"></i>
+        </button>
+    </div>
+
+    <!-- Rich Editor (mode='editor') -->
+    <div #textArea *ngIf="mode === 'editor'" contenteditable="true" class="text-area" (input)="onInput()"
+        (mouseup)="onSelectionChange()" (keyup)="onSelectionChange()" (keydown)="onKeyDown($event)">
+    </div>
+
+    <!-- Plain Textarea (mode='textarea') -->
+    <textarea #plainTextarea *ngIf="mode === 'textarea'" class="form-control plain-textarea" [(ngModel)]="value"
+        (input)="onPlainTextInput($event)" [rows]="rows" [placeholder]="placeholder">
+</textarea>
+
+    <!-- Input Field (mode='input') -->
+    <input *ngIf="mode === 'input'" #textInput [id]="inputId" [name]="inputName" type="text" class="form-control"
+        [(ngModel)]="value" (input)="onPlainTextInput($event)" (keydown)="preventEnter($event)"
+        [placeholder]="placeholder" [required]="required">
+</div>
